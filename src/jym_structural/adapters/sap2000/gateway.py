@@ -23,9 +23,11 @@ from jym_structural.core.models import (
 from .contracts import (
     Sap2000AnalysisRunner,
     Sap2000ConnectionGateway,
+    Sap2000LoadPatternCommands,
     Sap2000ModelReader,
     Sap2000ResultsReader,
 )
+from .load_models import LoadPatternInfo
 
 
 class Sap2000Error(RuntimeError):
@@ -96,6 +98,7 @@ class ComSap2000Gateway(
     Sap2000ModelReader,
     Sap2000AnalysisRunner,
     Sap2000ResultsReader,
+    Sap2000LoadPatternCommands,
 ):
     """Read-only queries and an explicit analysis command boundary.
 
@@ -129,6 +132,107 @@ class ComSap2000Gateway(
         except Exception:  # noqa: BLE001 - health probes report COM/transport failures as False
             return False
         return True
+
+    @staticmethod
+    def _validate_load_pattern_name(name: str) -> None:
+        if not isinstance(name, str) or not name.strip():
+            raise Sap2000Error("Load pattern name must be a nonblank string.")
+
+    def _load_pattern_names(self, model: Any) -> list[str]:
+        return self._names(
+            "LoadPatterns.GetNameList",
+            model.LoadPatterns.GetNameList,
+            preserve_order=True,
+        )
+
+    def _read_load_pattern(self, model: Any, name: str) -> LoadPatternInfo:
+        pattern_type = self._query(
+            f"LoadPatterns.GetLoadType({name!r})",
+            model.LoadPatterns.GetLoadType,
+            ("MyType",),
+            Name=name,
+        )["MyType"]
+        weight = self._query(
+            f"LoadPatterns.GetSelfWTMultiplier({name!r})",
+            model.LoadPatterns.GetSelfWTMultiplier,
+            ("SelfWTMultiplier",),
+            Name=name,
+        )["SelfWTMultiplier"]
+        try:
+            return LoadPatternInfo(
+                name=name, pattern_type=pattern_type, self_weight_multiplier=weight
+            )
+        except ValidationError as exc:
+            raise Sap2000Error(
+                f"LoadPatterns read-back({name!r}) returned invalid metadata."
+            ) from exc
+
+    def list_load_patterns(self) -> list[LoadPatternInfo]:
+        """Read all patterns, retaining SAP2000 inventory order and exact names."""
+        model = self._model()
+        return [self._read_load_pattern(model, name) for name in self._load_pattern_names(model)]
+
+    def get_load_pattern(self, name: str) -> LoadPatternInfo:
+        """Exact lookup; an absent pattern is an error, not None."""
+        self._validate_load_pattern_name(name)
+        model = self._model()
+        if name not in self._load_pattern_names(model):
+            raise Sap2000Error(f"Load pattern {name!r} does not exist.")
+        return self._read_load_pattern(model, name)
+
+    def create_load_pattern(
+        self,
+        name: str,
+        *,
+        pattern_type: int,
+        self_weight_multiplier: float = 0.0,
+        add_analysis_case: bool = False,
+    ) -> LoadPatternInfo:
+        """Create once and verify; failures after Add require inspection, not retry.
+
+        No rollback, unit change, save or auto-unlock. AddAnalysisCase is passed
+        explicitly to CSI; False prevents its automatic analysis-case side effect.
+        """
+        try:
+            expected = LoadPatternInfo(
+                name=name,
+                pattern_type=pattern_type,
+                self_weight_multiplier=self_weight_multiplier,
+            )
+        except ValidationError as exc:
+            raise Sap2000Error(f"Invalid load pattern creation inputs: {exc}") from exc
+        if type(add_analysis_case) is not bool:
+            raise Sap2000Error("add_analysis_case must be a strict bool.")
+        model = self._model()
+        before = self._load_pattern_names(model)
+        if name in before:
+            raise Sap2000Error(f"Load pattern {name!r} already exists; no overwrite is allowed.")
+        operation = f"LoadPatterns.Add({name!r})"
+        try:
+            code = model.LoadPatterns.Add(
+                Name=name,
+                MyType=expected.pattern_type,
+                SelfWTMultiplier=expected.self_weight_multiplier,
+                AddAnalysisCase=add_analysis_case,
+            )
+            if type(code) is not int or code != 0:
+                raise Sap2000Error(f"{operation} failed with CSI return code {code!r}.")
+            after = self._load_pattern_names(model)
+            if len(after) != len(before) + 1 or set(after) != set(before) | {name}:
+                raise Sap2000Error(
+                    f"{operation}: read-back inventory does not equal previous names plus new name."
+                )
+            created = self._read_load_pattern(model, name)
+            if created != expected:
+                raise Sap2000Error(
+                    f"{operation}: read-back metadata does not match requested values."
+                )
+            return created
+        except Exception as exc:
+            raise Sap2000Error(
+                f"{operation}: {exc} Mutation may have occurred; inspect the model before retrying. "
+                "No rollback or automatic retry was performed."
+            ) from exc
 
     def run_analysis(self) -> None:
         """Explicit command; CSI may change analysis state and files on disk.
@@ -280,7 +384,13 @@ class ComSap2000Gateway(
         return dict(zip(outputs, values, strict=True))
 
     @classmethod
-    def _names(cls, operation: str, method: Callable[..., Any]) -> list[str]:
+    def _names(
+        cls,
+        operation: str,
+        method: Callable[..., Any],
+        *,
+        preserve_order: bool = False,
+    ) -> list[str]:
         result = cls._query(operation, method, ("NumberNames", "MyName"))
         count, names = result["NumberNames"], result["MyName"]
         # An empty SAFEARRAY may be marshalled as None, () or [].
@@ -295,7 +405,7 @@ class ComSap2000Gateway(
             or len(set(names)) != count
         ):
             raise Sap2000Error(f"{operation} returned invalid names/count.")
-        return sorted(names)
+        return list(names) if preserve_order else sorted(names)
 
     def list_sections(self) -> list[Section]:
         model = self._model()

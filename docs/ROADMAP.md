@@ -120,6 +120,15 @@ See `docs/DESIGN_STANDARD_CONTEXT.md` for fields, provenance and validation.
 - preserve object/element stations, case/combo, step and present units
 - strict arrays validation and deterministic neutral output
 
+### B1.6 — SAP2000 Load Pattern Commands
+- explicit creation and verified read-back of SAP2000 load patterns
+- dedicated Sap2000LoadPatternCommands capability, separate from ModelReader
+- exact list/get queries, strict inputs, collision rejection and one Add per intent
+- inventory preservation and type/self-weight read-back; no retry or rollback
+- no automatic unlock, save, unit change, load assignments or analysis
+
+See `docs/SAP2000_LOAD_PATTERN_COMMANDS.md` for API and real smoke evidence.
+
 ### Future results (outside B1.5)
 - displacements and other result capabilities, separately scoped
 

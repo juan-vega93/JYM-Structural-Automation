@@ -156,6 +156,10 @@ See `docs/SAP2000_JOINT_RESULTS.md` for limitations and real evidence.
 
 See `docs/SAP2000_MCP.md` for startup, client configuration and validation.
 
+The initial SAP2000 milestone is validated for existing models. See
+`docs/SAP2000_MILESTONE_STATUS.md` for acceptance, retained test objects and
+explicitly deferred capabilities before starting another solver adapter.
+
 ### Future results
 - further result capabilities and integrated workflows, separately scoped
 

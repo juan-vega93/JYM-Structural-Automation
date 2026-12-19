@@ -23,11 +23,18 @@ from jym_structural.core.models import (
 from .contracts import (
     Sap2000AnalysisRunner,
     Sap2000ConnectionGateway,
+    Sap2000JointLoadCommands,
     Sap2000LoadPatternCommands,
     Sap2000ModelReader,
     Sap2000ResultsReader,
+    Sap2000StaticLinearCaseCommands,
 )
-from .load_models import LoadPatternInfo
+from .load_models import (
+    JointForceLoad,
+    LoadPatternInfo,
+    StaticLinearCaseInfo,
+    StaticLinearPatternLoad,
+)
 
 
 class Sap2000Error(RuntimeError):
@@ -99,6 +106,8 @@ class ComSap2000Gateway(
     Sap2000AnalysisRunner,
     Sap2000ResultsReader,
     Sap2000LoadPatternCommands,
+    Sap2000JointLoadCommands,
+    Sap2000StaticLinearCaseCommands,
 ):
     """Read-only queries and an explicit analysis command boundary.
 
@@ -232,6 +241,244 @@ class ComSap2000Gateway(
             raise Sap2000Error(
                 f"{operation}: {exc} Mutation may have occurred; inspect the model before retrying. "
                 "No rollback or automatic retry was performed."
+            ) from exc
+
+    @staticmethod
+    def _command(operation: str, method: Callable[..., Any], **inputs: Any) -> None:
+        try:
+            code = method(**inputs)
+        except Exception as exc:
+            raise Sap2000Error(f"{operation} COM command failed.") from exc
+        if type(code) is not int or code != 0:
+            raise Sap2000Error(f"{operation} failed with CSI return code {code!r}.")
+
+    def get_joint_force_loads(self, joint: str) -> list[JointForceLoad]:
+        self._validate_load_pattern_name(joint)
+        model = self._model()
+        if joint not in self._names("PointObj.GetNameList", model.PointObj.GetNameList):
+            raise Sap2000Error(f"Joint {joint!r} does not exist.")
+        before = self._read_model_info(self._application)
+        fields = (
+            "NumberItems",
+            "PointName",
+            "LoadPat",
+            "LcStep",
+            "CSys",
+            "F1",
+            "F2",
+            "F3",
+            "M1",
+            "M2",
+            "M3",
+        )
+        result = self._query(
+            f"PointObj.GetLoadForce({joint!r})",
+            model.PointObj.GetLoadForce,
+            fields,
+            Name=joint,
+            ItemType=0,
+        )
+        count = result["NumberItems"]
+        if type(count) is not int or count < 0:
+            raise Sap2000Error("PointObj.GetLoadForce returned invalid count.")
+        arrays = []
+        for field in fields[1:]:
+            array = result[field]
+            if array is None and count == 0:
+                array = ()
+            if not isinstance(array, (tuple, list)) or len(array) != count:
+                raise Sap2000Error(f"PointObj.GetLoadForce returned invalid {field} array.")
+            arrays.append(array)
+        loads = []
+        for point, pattern, step, system, *values in zip(*arrays, strict=True):
+            if point != joint or not isinstance(system, str) or not system.strip():
+                raise Sap2000Error(
+                    "PointObj.GetLoadForce returned invalid joint/coordinate system."
+                )
+            try:
+                loads.append(
+                    JointForceLoad(
+                        joint=point,
+                        pattern=pattern,
+                        load_step=step,
+                        coordinate_system="Global" if system in ("Global", "GLOBAL") else system,
+                        values=tuple(values),
+                        units=before.units,
+                    )
+                )
+            except ValidationError as exc:
+                raise Sap2000Error("PointObj.GetLoadForce returned invalid load metadata.") from exc
+        if self._read_model_info(self._application) != before:
+            raise Sap2000Error("Model metadata/units changed while reading joint loads.")
+        return loads
+
+    def assign_joint_force_load(
+        self,
+        joint: str,
+        pattern: str,
+        *,
+        values: tuple[float, float, float, float, float, float],
+        expected_units: str,
+    ) -> JointForceLoad:
+        try:
+            expected = JointForceLoad(
+                joint=joint, pattern=pattern, values=values, units=expected_units
+            )
+        except ValidationError as exc:
+            raise Sap2000Error(f"Invalid joint load inputs: {exc}") from exc
+        model = self._model()
+        before = self._read_model_info(self._application)
+        if before.units != expected_units:
+            raise Sap2000Error(
+                f"Present units {before.units!r} differ from expected {expected_units!r}."
+            )
+        self.get_load_pattern(pattern)
+        previous = self.get_joint_force_loads(joint)
+        if any(load.pattern == pattern for load in previous):
+            raise Sap2000Error(
+                f"Joint {joint!r} already has forces in pattern {pattern!r}; no overwrite."
+            )
+        if self._read_model_info(self._application) != before:
+            raise Sap2000Error("Model metadata/units changed before joint load assignment.")
+        operation = f"PointObj.SetLoadForce({joint!r}, {pattern!r})"
+        try:
+            returned = self._query(
+                operation,
+                model.PointObj.SetLoadForce,
+                ("Value",),
+                Name=joint,
+                LoadPat=pattern,
+                Value=list(expected.values),
+                Replace=False,
+                CSys="Global",
+                ItemType=0,
+            )["Value"]
+            if not isinstance(returned, (tuple, list)) or tuple(returned) != expected.values:
+                raise Sap2000Error("SetLoadForce changed its input vector.")
+            after = self.get_joint_force_loads(joint)
+            matches = [load for load in after if load.pattern == pattern]
+            if (
+                matches != [expected]
+                or [load for load in after if load.pattern != pattern] != previous
+            ):
+                raise Sap2000Error(
+                    "Joint force read-back mismatch or previous assignments changed."
+                )
+            if self._read_model_info(self._application) != before:
+                raise Sap2000Error("Model metadata/units changed during assignment.")
+            return matches[0]
+        except Exception as exc:
+            raise Sap2000Error(
+                f"{operation}: {exc} Mutation may have occurred; inspect before retrying. No rollback/retry."
+            ) from exc
+
+    def list_load_cases(self) -> list[str]:
+        model = self._model()
+        return self._names(
+            "LoadCases.GetNameList", model.LoadCases.GetNameList, preserve_order=True
+        )
+
+    def get_static_linear_case(self, name: str) -> StaticLinearCaseInfo:
+        self._validate_load_pattern_name(name)
+        model = self._model()
+        if name not in self.list_load_cases():
+            raise Sap2000Error(f"Load case {name!r} does not exist.")
+        kind = self._query(
+            f"LoadCases.GetTypeOAPI({name!r})",
+            model.LoadCases.GetTypeOAPI,
+            ("CaseType", "SubType"),
+            Name=name,
+        )
+        if (
+            type(kind["CaseType"]) is not int
+            or kind["CaseType"] != 1
+            or type(kind["SubType"]) is not int
+        ):
+            raise Sap2000Error(f"Case {name!r} is not a static linear case.")
+        result = self._query(
+            f"StaticLinear.GetLoads({name!r})",
+            model.LoadCases.StaticLinear.GetLoads,
+            ("NumberLoads", "LoadType", "LoadName", "SF"),
+            Name=name,
+        )
+        count = result["NumberLoads"]
+        arrays = [result[field] for field in ("LoadType", "LoadName", "SF")]
+        if (
+            type(count) is not int
+            or count <= 0
+            or any(not isinstance(a, (tuple, list)) or len(a) != count for a in arrays)
+        ):
+            raise Sap2000Error("StaticLinear.GetLoads returned invalid arrays/count.")
+        loads = []
+        for load_type, pattern, scale in zip(*arrays, strict=True):
+            if load_type != "Load":
+                raise Sap2000Error(
+                    "Only pattern-based static linear loads are supported; acceleration entries are not mapped."
+                )
+            try:
+                loads.append(StaticLinearPatternLoad(pattern=pattern, scale_factor=scale))
+            except ValidationError as exc:
+                raise Sap2000Error("StaticLinear.GetLoads returned invalid metadata.") from exc
+        return StaticLinearCaseInfo(name=name, loads=tuple(loads))
+
+    def create_static_linear_case(
+        self,
+        name: str,
+        *,
+        loads: tuple[StaticLinearPatternLoad, ...],
+    ) -> StaticLinearCaseInfo:
+        self._validate_load_pattern_name(name)
+        if (
+            not isinstance(loads, tuple)
+            or not loads
+            or any(not isinstance(x, StaticLinearPatternLoad) for x in loads)
+        ):
+            raise Sap2000Error("loads must be a nonempty tuple of StaticLinearPatternLoad.")
+        try:
+            expected = StaticLinearCaseInfo(name=name, loads=loads)
+        except ValidationError as exc:
+            raise Sap2000Error(f"Invalid static linear case inputs: {exc}") from exc
+        if len({x.pattern for x in expected.loads}) != len(expected.loads):
+            raise Sap2000Error("Duplicate patterns are not allowed in one case.")
+        model = self._model()
+        before = self.list_load_cases()
+        if name in before:
+            raise Sap2000Error(f"Load case {name!r} already exists; no overwrite.")
+        patterns = set(self._load_pattern_names(model))
+        if any(load.pattern not in patterns for load in expected.loads):
+            raise Sap2000Error("A referenced load pattern does not exist.")
+        try:
+            self._command(
+                f"StaticLinear.SetCase({name!r})", model.LoadCases.StaticLinear.SetCase, Name=name
+            )
+            types = ["Load"] * len(expected.loads)
+            names = [x.pattern for x in expected.loads]
+            scales = [x.scale_factor for x in expected.loads]
+            result = self._query(
+                f"StaticLinear.SetLoads({name!r})",
+                model.LoadCases.StaticLinear.SetLoads,
+                ("LoadType", "LoadName", "SF"),
+                Name=name,
+                NumberLoads=len(types),
+                LoadType=types.copy(),
+                LoadName=names.copy(),
+                SF=scales.copy(),
+            )
+            if any(
+                not isinstance(result[f], (tuple, list)) or list(result[f]) != value
+                for f, value in (("LoadType", types), ("LoadName", names), ("SF", scales))
+            ):
+                raise Sap2000Error("StaticLinear.SetLoads changed its input arrays.")
+            after = self.list_load_cases()
+            if len(after) != len(before) + 1 or set(after) != set(before) | {name}:
+                raise Sap2000Error("Case inventory changed unexpectedly.")
+            created = self.get_static_linear_case(name)
+            if created != expected:
+                raise Sap2000Error("Static linear case read-back mismatch.")
+            return created
+        except Exception as exc:
+            raise Sap2000Error(
+                f"StaticLinear creation({name!r}): {exc} Mutation may have occurred; inspect before retrying. No rollback/retry."
             ) from exc
 
     def run_analysis(self) -> None:

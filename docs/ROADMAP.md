@@ -129,6 +129,18 @@ See `docs/DESIGN_STANDARD_CONTEXT.md` for fields, provenance and validation.
 
 See `docs/SAP2000_LOAD_PATTERN_COMMANDS.md` for API and real smoke evidence.
 
+### B1.7 — Joint force load commands
+- exact joint/pattern lookup, Global six-component force/moment assignment
+- explicit expected present units, no conversion or overwrite/accumulation
+- validated read-back with original assignments preserved
+
+### B1.8 — Static linear case commands
+- create-only cases containing existing load patterns and explicit finite scale factors
+- case-type checks, strict arrays, inventory preservation and read-back
+- no analysis, automatic unlock, save, selection or retries
+
+See `docs/SAP2000_JOINT_LOADS_AND_CASES.md` for API and real validation.
+
 ### Future results (outside B1.5)
 - displacements and other result capabilities, separately scoped
 

@@ -4,7 +4,12 @@ from typing import Protocol
 
 from jym_structural.core.models import AnalysisResult, Member, ModelInfo, Section, StructuralModel
 
-from .load_models import LoadPatternInfo
+from .load_models import (
+    JointForceLoad,
+    LoadPatternInfo,
+    StaticLinearCaseInfo,
+    StaticLinearPatternLoad,
+)
 
 
 class Sap2000ConnectionGateway(Protocol):
@@ -52,3 +57,33 @@ class Sap2000LoadPatternCommands(Protocol):
         self_weight_multiplier: float = 0.0,
         add_analysis_case: bool = False,
     ) -> LoadPatternInfo: ...
+
+
+class Sap2000JointLoadCommands(Protocol):
+    """Global point-force assignment with collision rejection and read-back."""
+
+    def get_joint_force_loads(self, joint: str) -> list[JointForceLoad]: ...
+
+    def assign_joint_force_load(
+        self,
+        joint: str,
+        pattern: str,
+        *,
+        values: tuple[float, float, float, float, float, float],
+        expected_units: str,
+    ) -> JointForceLoad: ...
+
+
+class Sap2000StaticLinearCaseCommands(Protocol):
+    """Create-only cases composed of existing load patterns."""
+
+    def list_load_cases(self) -> list[str]: ...
+
+    def get_static_linear_case(self, name: str) -> StaticLinearCaseInfo: ...
+
+    def create_static_linear_case(
+        self,
+        name: str,
+        *,
+        loads: tuple[StaticLinearPatternLoad, ...],
+    ) -> StaticLinearCaseInfo: ...

@@ -128,6 +128,24 @@ or second attempt was made, and no created-pattern PASS is claimed.
 
 ## Scope and automated validation
 
+### Follow-up: successful smoke after manual unlock
+
+The user subsequently unlocked the same authorized model manually. The follow-up
+record `docs/examples/sap2000_load_pattern_validation_unlocked.json` confirms
+**REAL SMOKE PASS**: JYM_B16_TEST_01 was created once, with type Other (8), self
+weight 0.0 and AddAnalysisCase=False. Adapter read-back matched all requested fields;
+all CSI codes consumed on the successful path were zero. Inventory increased from
+37 to 38 with all previous names preserved. Lock remained False before/after;
+the adapter did not unlock or relock. Units remained kgf_m_C, version 26.2.0.
+
+The file fingerprint before/after was identical:
+SHA256 `24aa84c3a7d8bdb8405d4450339dfbd8ee1ffaca4574781208d470f2a6425e59`,
+132640 bytes, mtime_ns 1793025708793807400. The successful mutation exists in the
+open model; no explicit save was performed, so unchanged on-disk bytes do not mean
+the model was unmodified. The test pattern remains as validation evidence.
+The intervening locked attempt is preserved separately in
+`docs/examples/sap2000_load_pattern_validation_completed.json` as BLOCKED.
+
 64 new fake-COM tests cover list/get/create, SAP order, strict inputs, empty data,
 exact names, collisions, malformed/failed responses, read-back mismatch, previous
 inventory preservation, ambiguous mutation reporting, connection and no retry.

@@ -1,0 +1,46 @@
+{
+  "status": "PASS",
+  "transport": "stdio",
+  "responses": [
+    {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {
+          "tools": {}
+        },
+        "serverInfo": {
+          "name": "jym-sap2000",
+          "version": "0.1.0"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 2,
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"software\": \"SAP2000\", \"version\": \"26.2.0\", \"model_name\": \"pm_corregido.sdb\", \"model_path\": \"C:\\\\Users\\\\Usuario\\\\Downloads\\\\pm_corregido.sdb\", \"units\": \"kgf_m_C\"}"
+          }
+        ],
+        "isError": false
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 3,
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"case\": \"HT_01\", \"frame_forces\": {\"member_id\": \"4\", \"forces\": [{\"object_id\": \"4\", \"station\": 0.0, \"element_id\": \"4-1\", \"element_station\": 0.0, \"load_case\": \"HT_01\", \"step_type\": null, \"step_num\": 0.0, \"p\": 124.91576795909187, \"v2\": 731.924990850059, \"v3\": 37.064037285622895, \"t\": 1.2638961251972696, \"m2\": 92.66434608802243, \"m3\": 2820.127032195697}, {\"object_id\": \"4\", \"station\": 2.93, \"element_id\": \"4-1\", \"element_station\": 2.93, \"load_case\": \"HT_01\", \"step_type\": null, \"step_num\": 0.0, \"p\": 124.91576795909187, \"v2\": 731.924990850059, \"v3\": 37.064037285622895, \"t\": 1.2638961251972696, \"m2\": -15.933283158852662, \"m3\": 675.5868090050243}, {\"object_id\": \"4\", \"station\": 5.86, \"element_id\": \"4-1\", \"element_station\": 5.86, \"load_case\": \"HT_01\", \"step_type\": null, \"step_num\": 0.0, \"p\": 124.91576795909187, \"v2\": 731.924990850059, \"v3\": 37.064037285622895, \"t\": 1.2638961251972696, \"m2\": -124.53091240572775, \"m3\": -1468.9534141856486}], \"units\": {\"force\": \"kgf\", \"length\": \"m\", \"moment\": \"kgf*m\"}, \"u1\": null, \"u2\": null, \"u3\": null}, \"displacements\": {\"joint\": \"24\", \"kind\": \"displacements\", \"coordinate_system\": \"JointLocal\", \"components\": [\"U1\", \"U2\", \"U3\", \"R1\", \"R2\", \"R3\"], \"component_units\": [\"m\", \"m\", \"m\", \"rad\", \"rad\", \"rad\"], \"present_units\": \"kgf_m_C\", \"rows\": [{\"joint\": \"24\", \"element\": \"24\", \"load_case\": \"HT_01\", \"step_type\": null, \"step_num\": 0.0, \"values\": [0.01756036386993035, 0.0002491249987170449, -0.002067050118213889, -0.0006355057893348481, 0.0034580140098397706, 0.002048728115208228]}]}, \"reactions\": {\"joint\": \"1\", \"kind\": \"reactions\", \"coordinate_system\": \"Global\", \"components\": [\"F1\", \"F2\", \"F3\", \"M1\", \"M2\", \"M3\"], \"component_units\": [\"kgf\", \"kgf\", \"kgf\", \"kgf*m\", \"kgf*m\", \"kgf*m\"], \"present_units\": \"kgf_m_C\", \"rows\": [{\"joint\": \"1\", \"element\": \"1\", \"load_case\": \"HT_01\", \"step_type\": null, \"step_num\": 0.0, \"values\": [-608.7816373843272, 48.610675185774895, -168.24479194172017, -109.32214108638576, -2621.373620110813, -0.9021343921467733]}]}, \"output_selection_restored\": true}"
+          }
+        ],
+        "isError": false
+      }
+    }
+  ]
+}

@@ -47,3 +47,11 @@ Current recommended workstreams:
 - Existing Tekla MCP remains in its current repository until adapter contracts stabilize.
 
 See `docs/ROADMAP.md` and `docs/ARCHITECTURE.md`.
+
+## SAP2000 MCP (initial queries)
+
+An initial stdio MCP server and reusable results workflow are available. Start
+`python -m jym_structural.mcp` in the installed project environment. It attaches
+to an existing SAP2000 instance and exposes connection, inventory and existing
+result queries; it does not expose load writes or analysis commands.
+See [setup and validation](docs/SAP2000_MCP.md).

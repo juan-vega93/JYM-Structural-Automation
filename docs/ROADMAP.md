@@ -149,6 +149,13 @@ See `docs/SAP2000_JOINT_LOADS_AND_CASES.md` for API and real validation.
 
 See `docs/SAP2000_JOINT_RESULTS.md` for limitations and real evidence.
 
+### Query workflow and initial MCP transport
+- reusable case/object results collection with output restoration in finally
+- minimal single-thread stdio MCP: explicit attach, inventory, existing result queries
+- no write/analysis tools; real protocol-to-OAPI smoke PASS
+
+See `docs/SAP2000_MCP.md` for startup, client configuration and validation.
+
 ### Future results
 - further result capabilities and integrated workflows, separately scoped
 

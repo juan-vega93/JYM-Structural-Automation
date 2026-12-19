@@ -67,3 +67,18 @@ The previous user-authorized unlock and model edits can invalidate results; this
 record does not assert a specific cause for CSI status 1. A successful real query
 requires valid existing analyzed results and appropriate joints/output cases.
 MCP, geometry creation and integrated analysis workflows remain outside this block.
+
+## Successful follow-up after user-run analysis
+
+After the user explicitly ran analysis, both real queries passed on the same
+authorized model and SAP2000 26.2.0. For HT_01, joint 24 returned one displacement
+row: U1=0.01756036386993035 m, U2=0.0002491249987170449 m,
+U3=-0.002067050118213889 m, with rotations in rad. Joint 1 returned one reaction
+row: F1=-608.7816373843272 kgf, F2=48.610675185774895 kgf,
+F3=-168.24479194172017 kgf, with moments in kgf*m.
+All six components, element/case/step provenance and units were validated by
+the adapter. Output HL_11 was captured and restored after querying HT_01.
+No analysis, save, unlock or unit change was performed by this validation.
+**REAL RESULT READS PASS.** Full snapshots are in
+`docs/examples/sap2000_joint_results_analyzed_validation.json`; the earlier
+blocked record is preserved as historical evidence.

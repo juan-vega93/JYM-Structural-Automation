@@ -145,7 +145,7 @@ See `docs/SAP2000_JOINT_LOADS_AND_CASES.md` for API and real validation.
 - explicit case/combo selection with read-back and caller-controlled restoration
 - joint U1/U2/U3/R1/R2/R3 displacement and F1/F2/F3/M1/M2/M3 reaction snapshots
 - present units, joint/element/case/step provenance, no conversion or analysis
-- offline validated; real selection/restoration PASS, result queries BLOCKED by CSI code 1
+- offline validated; real selection/restoration and joint result queries PASS after user-run analysis
 
 See `docs/SAP2000_JOINT_RESULTS.md` for limitations and real evidence.
 

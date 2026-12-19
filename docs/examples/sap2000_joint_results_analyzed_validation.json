@@ -1,0 +1,107 @@
+{
+  "model": {
+    "software": "SAP2000",
+    "version": "26.2.0",
+    "model_name": "pm_corregido.sdb",
+    "model_path": "C:\\Users\\Usuario\\Downloads\\pm_corregido.sdb",
+    "units": "kgf_m_C"
+  },
+  "original_selection": {
+    "cases": [
+      "HL_11"
+    ],
+    "combinations": []
+  },
+  "analysis_run": false,
+  "displacements": {
+    "status": "PASS",
+    "snapshot": {
+      "joint": "24",
+      "kind": "displacements",
+      "coordinate_system": "JointLocal",
+      "components": [
+        "U1",
+        "U2",
+        "U3",
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "component_units": [
+        "m",
+        "m",
+        "m",
+        "rad",
+        "rad",
+        "rad"
+      ],
+      "present_units": "kgf_m_C",
+      "rows": [
+        {
+          "joint": "24",
+          "element": "24",
+          "load_case": "HT_01",
+          "step_type": null,
+          "step_num": 0.0,
+          "values": [
+            0.01756036386993035,
+            0.0002491249987170449,
+            -0.002067050118213889,
+            -0.0006355057893348481,
+            0.0034580140098397706,
+            0.002048728115208228
+          ]
+        }
+      ]
+    }
+  },
+  "reactions": {
+    "status": "PASS",
+    "snapshot": {
+      "joint": "1",
+      "kind": "reactions",
+      "coordinate_system": "Global",
+      "components": [
+        "F1",
+        "F2",
+        "F3",
+        "M1",
+        "M2",
+        "M3"
+      ],
+      "component_units": [
+        "kgf",
+        "kgf",
+        "kgf",
+        "kgf*m",
+        "kgf*m",
+        "kgf*m"
+      ],
+      "present_units": "kgf_m_C",
+      "rows": [
+        {
+          "joint": "1",
+          "element": "1",
+          "load_case": "HT_01",
+          "step_type": null,
+          "step_num": 0.0,
+          "values": [
+            -608.7816373843272,
+            48.610675185774895,
+            -168.24479194172017,
+            -109.32214108638576,
+            -2621.373620110813,
+            -0.9021343921467733
+          ]
+        }
+      ]
+    }
+  },
+  "restored_selection": {
+    "cases": [
+      "HL_11"
+    ],
+    "combinations": []
+  },
+  "selection_restored": true
+}

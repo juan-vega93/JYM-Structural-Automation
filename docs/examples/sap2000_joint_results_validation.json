@@ -1,0 +1,38 @@
+{
+  "model": {
+    "software": "SAP2000",
+    "version": "26.2.0",
+    "model_name": "pm_corregido.sdb",
+    "model_path": "C:\\Users\\Usuario\\Downloads\\pm_corregido.sdb",
+    "units": "kgf_m_C"
+  },
+  "timestamp": "2026-12-19T06:23:42.080918+00:00",
+  "original_selection": {
+    "cases": [
+      "HL_11"
+    ],
+    "combinations": []
+  },
+  "selection_readback": {
+    "cases": [
+      "HT_01"
+    ],
+    "combinations": []
+  },
+  "displacements": {
+    "status": "BLOCKED",
+    "error": "Results.JointDispl('24') failed with CSI return code 1."
+  },
+  "reactions": {
+    "status": "BLOCKED",
+    "error": "Results.JointReact('1') failed with CSI return code 1."
+  },
+  "restored_selection": {
+    "cases": [
+      "HL_11"
+    ],
+    "combinations": []
+  },
+  "selection_restored": true,
+  "analysis_run": false
+}

@@ -4,12 +4,25 @@ from typing import Protocol
 
 from jym_structural.core.models import AnalysisResult, Member, ModelInfo, Section, StructuralModel
 
+from .joint_results import JointResults, OutputSelection
 from .load_models import (
     JointForceLoad,
     LoadPatternInfo,
     StaticLinearCaseInfo,
     StaticLinearPatternLoad,
 )
+
+
+class Sap2000OutputSelectionCommands(Protocol):
+    def get_output_selection(self) -> OutputSelection: ...
+
+    def set_output_selection(self, selection: OutputSelection) -> OutputSelection: ...
+
+
+class Sap2000JointResultsReader(Protocol):
+    def get_joint_displacements(self, joint: str) -> JointResults: ...
+
+    def get_joint_reactions(self, joint: str) -> JointResults: ...
 
 
 class Sap2000ConnectionGateway(Protocol):

@@ -24,11 +24,14 @@ from .contracts import (
     Sap2000AnalysisRunner,
     Sap2000ConnectionGateway,
     Sap2000JointLoadCommands,
+    Sap2000JointResultsReader,
     Sap2000LoadPatternCommands,
     Sap2000ModelReader,
+    Sap2000OutputSelectionCommands,
     Sap2000ResultsReader,
     Sap2000StaticLinearCaseCommands,
 )
+from .joint_results import JointResultRow, JointResults, OutputSelection
 from .load_models import (
     JointForceLoad,
     LoadPatternInfo,
@@ -102,6 +105,8 @@ def _attach_running_instance() -> Any:
 
 class ComSap2000Gateway(
     Sap2000ConnectionGateway,
+    Sap2000JointResultsReader,
+    Sap2000OutputSelectionCommands,
     Sap2000ModelReader,
     Sap2000AnalysisRunner,
     Sap2000ResultsReader,
@@ -480,6 +485,170 @@ class ComSap2000Gateway(
             raise Sap2000Error(
                 f"StaticLinear creation({name!r}): {exc} Mutation may have occurred; inspect before retrying. No rollback/retry."
             ) from exc
+
+    def _output_names(self) -> tuple[list[str], list[str]]:
+        model = self._model()
+        return (
+            self.list_load_cases(),
+            self._names("RespCombo.GetNameList", model.RespCombo.GetNameList, preserve_order=True),
+        )
+
+    def get_output_selection(self) -> OutputSelection:
+        model = self._model()
+        cases, combinations = self._output_names()
+        selected = []
+        for names, getter, operation in (
+            (cases, model.Results.Setup.GetCaseSelectedForOutput, "GetCaseSelectedForOutput"),
+            (
+                combinations,
+                model.Results.Setup.GetComboSelectedForOutput,
+                "GetComboSelectedForOutput",
+            ),
+        ):
+            group = []
+            for name in names:
+                value = self._query(
+                    f"Results.Setup.{operation}({name!r})", getter, ("Selected",), Name=name
+                )["Selected"]
+                if type(value) is not bool:
+                    raise Sap2000Error(f"Results.Setup.{operation} returned an invalid bool.")
+                if value:
+                    group.append(name)
+            selected.append(tuple(group))
+        return OutputSelection(cases=selected[0], combinations=selected[1])
+
+    def set_output_selection(self, selection: OutputSelection) -> OutputSelection:
+        if not isinstance(selection, OutputSelection):
+            raise Sap2000Error("Expected OutputSelection.")
+        try:
+            selection = OutputSelection.model_validate(selection)
+        except ValidationError as exc:
+            raise Sap2000Error("Invalid OutputSelection.") from exc
+        if len(set(selection.cases)) != len(selection.cases) or len(
+            set(selection.combinations)
+        ) != len(selection.combinations):
+            raise Sap2000Error("Duplicate output selection names.")
+        model = self._model()
+        cases, combinations = self._output_names()
+        if not set(selection.cases) <= set(cases) or not set(selection.combinations) <= set(
+            combinations
+        ):
+            raise Sap2000Error("Output selection references missing cases/combinations.")
+        try:
+            self._command(
+                "Results.Setup.DeselectAllCasesAndCombosForOutput",
+                model.Results.Setup.DeselectAllCasesAndCombosForOutput,
+            )
+            for names, setter, operation in (
+                (
+                    selection.cases,
+                    model.Results.Setup.SetCaseSelectedForOutput,
+                    "SetCaseSelectedForOutput",
+                ),
+                (
+                    selection.combinations,
+                    model.Results.Setup.SetComboSelectedForOutput,
+                    "SetComboSelectedForOutput",
+                ),
+            ):
+                for name in names:
+                    self._command(
+                        f"Results.Setup.{operation}({name!r})", setter, Name=name, Selected=True
+                    )
+            actual = self.get_output_selection()
+            if set(actual.cases) != set(selection.cases) or set(actual.combinations) != set(
+                selection.combinations
+            ):
+                raise Sap2000Error("Output selection read-back mismatch.")
+            return actual
+        except Exception as exc:
+            raise Sap2000Error(
+                f"Output selection may be partially changed; inspect/restore explicitly. {exc}"
+            ) from exc
+
+    def _read_joint_results(self, joint: str, *, reactions: bool) -> JointResults:
+        self._validate_load_pattern_name(joint)
+        model = self._model()
+        if joint not in self._names("PointObj.GetNameList", model.PointObj.GetNameList):
+            raise Sap2000Error(f"Joint {joint!r} does not exist.")
+        before = self._read_model_info(self._application)
+        selection = self.get_output_selection()
+        operation = "JointReact" if reactions else "JointDispl"
+        components = (
+            ("F1", "F2", "F3", "M1", "M2", "M3")
+            if reactions
+            else ("U1", "U2", "U3", "R1", "R2", "R3")
+        )
+        fields = ("NumberResults", "Obj", "Elm", "LoadCase", "StepType", "StepNum", *components)
+        result = self._query(
+            f"Results.{operation}({joint!r})",
+            getattr(model.Results, operation),
+            fields,
+            Name=joint,
+            ItemTypeElm=0,
+        )
+        count = result["NumberResults"]
+        if type(count) is not int or count <= 0:
+            raise Sap2000Error(
+                f"Results.{operation}: no results or invalid count; check existing analysis and output selection. Analysis was not run."
+            )
+        arrays = [result[field] for field in fields[1:]]
+        if any(not isinstance(a, (list, tuple)) or len(a) != count for a in arrays):
+            raise Sap2000Error(f"Results.{operation}: inconsistent arrays.")
+        rows = []
+        for obj, element, case, step_type, step, *values in zip(*arrays, strict=True):
+            if obj != joint or case not in (*selection.cases, *selection.combinations):
+                raise Sap2000Error(f"Results.{operation}: unexpected joint or output case.")
+            try:
+                rows.append(
+                    JointResultRow(
+                        joint=obj,
+                        element=element,
+                        load_case=case,
+                        step_type=step_type,
+                        step_num=step,
+                        values=tuple(values),
+                    )
+                )
+            except ValidationError as exc:
+                raise Sap2000Error(f"Results.{operation}: invalid result metadata.") from exc
+        if (
+            self._read_model_info(self._application) != before
+            or self.get_output_selection() != selection
+        ):
+            raise Sap2000Error(
+                f"Results.{operation}: model units/metadata or selection changed during query."
+            )
+        rows.sort(
+            key=lambda r: (
+                r.load_case,
+                r.step_type is not None,
+                r.step_type or "",
+                r.step_num,
+                r.element,
+                r.values,
+            )
+        )
+        force, length, _ = before.units.split("_")
+        units = (
+            (force,) * 3 + (f"{force}*{length}",) * 3 if reactions else (length,) * 3 + ("rad",) * 3
+        )
+        return JointResults(
+            joint=joint,
+            kind="reactions" if reactions else "displacements",
+            coordinate_system="Global" if reactions else "JointLocal",
+            components=components,
+            component_units=units,
+            present_units=before.units,
+            rows=tuple(rows),
+        )
+
+    def get_joint_displacements(self, joint: str) -> JointResults:
+        """Read existing selected results only; no selection, analysis or unit changes."""
+        return self._read_joint_results(joint, reactions=False)
+
+    def get_joint_reactions(self, joint: str) -> JointResults:
+        return self._read_joint_results(joint, reactions=True)
 
     def run_analysis(self) -> None:
         """Explicit command; CSI may change analysis state and files on disk.

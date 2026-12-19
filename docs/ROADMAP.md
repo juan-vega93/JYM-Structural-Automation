@@ -141,8 +141,16 @@ See `docs/SAP2000_LOAD_PATTERN_COMMANDS.md` for API and real smoke evidence.
 
 See `docs/SAP2000_JOINT_LOADS_AND_CASES.md` for API and real validation.
 
-### Future results (outside B1.5)
-- displacements and other result capabilities, separately scoped
+### B1.9 — Output selection and joint result queries
+- explicit case/combo selection with read-back and caller-controlled restoration
+- joint U1/U2/U3/R1/R2/R3 displacement and F1/F2/F3/M1/M2/M3 reaction snapshots
+- present units, joint/element/case/step provenance, no conversion or analysis
+- offline validated; real selection/restoration PASS, result queries BLOCKED by CSI code 1
+
+See `docs/SAP2000_JOINT_RESULTS.md` for limitations and real evidence.
+
+### Future results
+- further result capabilities and integrated workflows, separately scoped
 
 ## Track C — Existing Tekla MCP (parallel)
 
